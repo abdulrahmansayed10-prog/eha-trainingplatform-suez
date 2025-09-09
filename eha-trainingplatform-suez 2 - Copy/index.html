@@ -1,0 +1,1721 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منصة التدريب الرقمي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <!-- تمت إضافة مكتبة SheetJS لتصدير ملفات Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        html.dark { color-scheme: dark; }
+        body { font-family: 'Cairo', sans-serif; font-weight: 500; transition: background-color 0.3s, color 0.3s; }
+        .modal-backdrop, #notification-toast { transition: opacity 0.3s ease; }
+        .modal-content { transition: transform 0.3s ease, background-color 0.3s, color 0.3s; }
+        .video-card .delete-btn { opacity: 0; transition: opacity 0.3s ease; }
+        .video-card:hover .delete-btn { opacity: 1; }
+        .hidden-input { display: none; }
+        .font-bold { font-weight: 700; }
+        .progress-bar { transition: width 0.5s ease-in-out; }
+        .watched-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(0, 0, 0, 0.5); display: flex; justify-content: center; align-items: center; opacity: 0; transition: opacity 0.3s ease; pointer-events: none; }
+        .video-card.watched .watched-overlay { opacity: 1; }
+        .sortable-header { cursor: pointer; position: relative; padding-left: 18px; }
+        .sort-arrows { position: absolute; left: 5px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; font-size: 0.8em; line-height: 1; color: #9ca3af; }
+        .sortable-header.asc .sort-arrow-up, .sortable-header.desc .sort-arrow-down { color: #1f2937; }
+        .dark .sortable-header.asc .sort-arrow-up, .dark .sortable-header.desc .sort-arrow-down { color: #f3f4f6; }
+        #trainee-progress-table tr:nth-child(even), #trainees-table tr:nth-child(even) { background-color: #f9fafb; }
+        .dark #trainee-progress-table tr:nth-child(even), .dark #admin-users-table tr:nth-child(even), .dark #trainees-table tr:nth-child(even) { background-color: #1f2937; }
+        .report-table-container { max-height: 500px; overflow-y: auto; }
+        .category-badge { position: absolute; bottom: 10px; left: 10px; background-color: rgba(14, 116, 144, 0.8); color: white; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: bold; z-index: 10; }
+        .category-folder { transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out; }
+        .category-folder:hover { transform: translateY(-5px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); }
+        .dark .category-folder:hover { box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.25); }
+        .filter-dropdown-panel label { display: flex; align-items: center; padding: 8px 12px; cursor: pointer; }
+        .filter-dropdown-panel label:hover { background-color: #f3f4f6; }
+        .dark .filter-dropdown-panel label:hover { background-color: #374151; }
+        .filter-dropdown-panel input { margin-left: 8px; }
+        #admin-menu { transition: opacity 0.3s, transform 0.3s; }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200">
+    <!-- Logo in top right corner, only on login pages -->
+    <div id="page-logo" class="fixed top-4 right-4 z-[60]">
+        <img src="https://i.postimg.cc/15SHnxyJ/upscayl-5x-digital-art-4x.png" alt="Logo" class="h-32 w-auto">
+    </div>
+
+    <!-- Global Theme Toggle Button -->
+    <div id="global-theme-toggle" class="fixed top-4 left-4 z-[60]">
+        <button title="تبديل الوضع" class="theme-toggle-btn bg-white dark:bg-gray-700 text-gray-600 hover:text-sky-600 dark:text-gray-300 dark:hover:text-sky-400 p-2 rounded-full shadow-lg border dark:border-gray-600">
+            <svg class="theme-toggle-dark-icon w-6 h-6 hidden" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"></path></svg>
+            <svg class="theme-toggle-light-icon w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+        </button>
+    </div>
+
+    <!-- Role Selection Modal -->
+    <div id="role-selection-modal" class="fixed inset-0 bg-gray-900 bg-opacity-80 z-50 flex justify-center items-center p-4 modal-backdrop">
+        <div class="bg-white dark:bg-gray-800 rounded-lg w-full max-w-sm modal-content p-8 text-center transform scale-100">
+            <img src='https://i.postimg.cc/BvgZ38dg/Dt-suez-branch-logo-png.png' border='0' alt='Dt-suez-branch-logo-2' class="mx-auto"/>
+            <h3 class="mb-4 mt-4 text-2xl font-bold text-gray-800 dark:text-gray-100">منصة التدريب الرقمي</h3>
+            
+            <div class="space-y-4 mt-8">
+                <button id="select-admin-btn" class="w-full text-white bg-sky-600 hover:bg-sky-700 focus:ring-4 focus:outline-none focus:ring-sky-300 font-medium rounded-lg text-lg px-5 py-3 text-center">أدمن (Admin)</button>
+                <button id="select-viewer-btn" class="w-full text-white bg-teal-600 hover:bg-teal-700 focus:ring-4 focus:outline-none focus:ring-teal-300 font-medium rounded-lg text-lg px-5 py-3 text-center">متدرب (Viewer)</button>
+            </div>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-8">Created by Dr. Abdulrahman Sayed Abo Almaged</p>
+        </div>
+    </div>
+
+    <!-- Admin Login Modal -->
+    <div id="admin-login-modal" class="fixed inset-0 bg-gray-900 bg-opacity-80 z-50 flex justify-center items-center p-4 modal-backdrop hidden">
+        <div class="bg-white rounded-lg w-full max-w-sm modal-content p-8 text-center transform scale-95 dark:bg-gray-800">
+             <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 text-sky-600 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <h3 class="mb-4 text-2xl font-bold text-gray-800 dark:text-gray-100">تسجيل دخول الأدمن</h3>
+            <form id="admin-login-form">
+                <div class="mb-4">
+                    <label for="admin-username-input" class="sr-only">اسم المستخدم</label>
+                    <input type="text" id="admin-username-input" placeholder="ادخل اسم المستخدم" class="w-full px-4 py-3 border border-gray-300 rounded-lg text-center dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" required>
+                </div>
+                <div class="mb-4">
+                    <label for="admin-password-input" class="sr-only">كلمة المرور</label>
+                    <input type="password" id="admin-password-input" placeholder="ادخل كلمة المرور" class="w-full px-4 py-3 border border-gray-300 rounded-lg text-center dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" required>
+                </div>
+                <p id="admin-login-error" class="text-red-500 text-sm mb-4 h-5"></p>
+                <button type="submit" class="w-full text-white bg-sky-600 hover:bg-sky-700 focus:ring-4 focus:outline-none focus:ring-sky-300 font-medium rounded-lg text-lg px-5 py-3 text-center">
+                    دخول
+                </button>
+            </form>
+             <button id="back-to-role-selection-admin" class="mt-4 text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-white">العودة لاختيار الدور</button>
+        </div>
+    </div>
+
+    <!-- Trainee Login Modal -->
+    <div id="login-modal" class="fixed inset-0 bg-gray-900 bg-opacity-80 z-50 flex justify-center items-center p-4 modal-backdrop hidden">
+        <div class="bg-white rounded-lg w-full max-w-sm modal-content p-8 text-center transform scale-95 dark:bg-gray-800">
+             <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 text-teal-600 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+            <h3 class="mb-4 text-2xl font-bold text-gray-800 dark:text-gray-100">تسجيل دخول المتدرب</h3>
+            <form id="login-form">
+                <div class="mb-4">
+                    <label for="trainee-id-input" class="sr-only">كود الموظف</label>
+                    <input type="text" id="trainee-id-input" placeholder="ادخل كود الموظف الخاص بك" class="w-full px-4 py-3 border border-gray-300 rounded-lg text-center dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" required>
+                </div>
+                <p id="login-error" class="text-red-500 text-sm mb-4 h-5"></p>
+                <button type="submit" class="w-full text-white bg-teal-600 hover:bg-teal-700 focus:ring-4 focus:outline-none focus:ring-teal-300 font-medium rounded-lg text-lg px-5 py-3 text-center">دخول</button>
+            </form>
+             <button id="back-to-role-selection" class="mt-4 text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-white">العودة لاختيار الدور</button>
+        </div>
+    </div>
+
+    <!-- Navbar -->
+    <nav class="bg-white shadow-md sticky top-0 z-40 hidden dark:bg-gray-800">
+        <div class="container mx-auto px-6 py-2 flex justify-between items-center">
+            <div class="flex items-center space-x-4 space-x-reverse">
+                <img src='https://i.postimg.cc/Ghy65SC5/image.png' class='h-12 w-auto object-contain' alt='Logo'>
+                <div>
+                    <h1 class="text-xl font-bold text-gray-800 dark:text-gray-100">منصة التدريب الرقمي</h1>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">إدارة نظم المعلومات والتحول الرقمي (فرع السويس)</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2 space-x-reverse">
+                 <div class="relative">
+                    <button id="admin-menu-btn" class="hidden flex items-center whitespace-nowrap space-x-2 space-x-reverse text-gray-700 font-bold dark:text-gray-300">
+                        <span id="welcome-message"></span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </button>
+                    <div id="admin-menu" class="absolute left-0 mt-2 w-48 bg-white dark:bg-gray-700 rounded-md shadow-lg py-1 z-50 hidden origin-top-right scale-95 opacity-0">
+                        <a href="#" data-view="admin-dashboard-view" class="admin-nav-link flex items-center px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600">
+                           <svg class="w-5 h-5 ml-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                            <span>لوحة التحكم</span>
+                        </a>
+                        <a href="#" data-view="users-view" class="admin-nav-link flex items-center px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600">
+                            <svg class="w-5 h-5 ml-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.653-.124-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.653.124-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                            <span>المستخدمين</span>
+                        </a>
+                        <a href="#" data-view="videos-view" class="admin-nav-link flex items-center px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600">
+                           <svg class="w-5 h-5 ml-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                            <span>إدارة الفيديوهات</span>
+                        </a>
+                        <a href="#" data-view="settings-view" class="admin-nav-link flex items-center px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600">
+                           <svg class="w-5 h-5 ml-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066 2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                            <span>الإعدادات</span>
+                        </a>
+                    </div>
+                </div>
+                 <div id="viewer-welcome-message" class="text-gray-700 font-bold hidden md:block dark:text-gray-300"></div>
+                 <button title="تبديل الوضع" class="theme-toggle-btn text-gray-600 hover:text-sky-600 dark:text-gray-400 dark:hover:text-sky-500 p-2 rounded-full">
+                    <svg class="theme-toggle-dark-icon w-6 h-6 hidden" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"></path></svg>
+                    <svg class="theme-toggle-light-icon w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                </button>
+                <button id="home-btn" title="العودة للصفحة الرئيسية / تسجيل الخروج" class="text-gray-600 hover:text-sky-600 dark:text-gray-400 dark:hover:text-sky-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-6 py-8 hidden">
+        
+        <!-- ================================== ADMIN VIEWS ================================== -->
+
+        <!-- Admin Dashboard View -->
+        <div id="admin-dashboard-view" class="admin-view hidden">
+            <div class="bg-white dark:bg-gray-800/50 rounded-lg shadow-lg p-6 mb-8">
+                <div class="flex flex-wrap justify-between items-center mb-6 gap-4">
+                    <h2 class="text-3xl font-bold text-gray-800 dark:text-gray-100">لوحة التحكم</h2>
+                    <!-- Filters -->
+                    <div id="filter-container" class="flex items-center gap-4 flex-wrap">
+                        <!-- Facility Filter -->
+                        <div class="relative filter-dropdown-container">
+                            <button id="facility-filter-btn" class="bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-sky-500 focus:border-sky-500 w-48 p-2.5 flex justify-between items-center dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white">
+                                <span class="truncate">كل المنشآت</span>
+                                <svg class="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </button>
+                            <div id="facility-filter-panel" class="absolute hidden z-20 w-48 bg-white rounded-lg shadow-lg mt-1 border dark:bg-gray-700 dark:border-gray-600 max-h-60 overflow-y-auto filter-dropdown-panel"></div>
+                        </div>
+                        <!-- Category Filter -->
+                        <div class="relative filter-dropdown-container">
+                            <button id="category-filter-btn" class="bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-sky-500 focus:border-sky-500 w-48 p-2.5 flex justify-between items-center dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white">
+                                <span class="truncate">كل الفئات</span>
+                                <svg class="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </button>
+                            <div id="category-filter-panel" class="absolute hidden z-20 w-48 bg-white rounded-lg shadow-lg mt-1 border dark:bg-gray-700 dark:border-gray-600 max-h-60 overflow-y-auto filter-dropdown-panel"></div>
+                        </div>
+                         <!-- Speciality Filter -->
+                        <div class="relative filter-dropdown-container">
+                            <button id="speciality-filter-btn" class="bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-sky-500 focus:border-sky-500 w-48 p-2.5 flex justify-between items-center dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white">
+                                <span class="truncate">كل التخصصات</span>
+                                <svg class="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </button>
+                            <div id="speciality-filter-panel" class="absolute hidden z-20 w-48 bg-white rounded-lg shadow-lg mt-1 border dark:bg-gray-700 dark:border-gray-600 max-h-60 overflow-y-auto filter-dropdown-panel"></div>
+                        </div>
+                         <button id="apply-filters-btn" class="bg-sky-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-sky-700 transition duration-300 flex items-center space-x-2 space-x-reverse">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                            </svg>
+                            <span>فلترة</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-gray-50 p-6 rounded-lg flex items-center dark:bg-gray-700/50">
+                        <div class="bg-sky-100 p-4 rounded-full dark:bg-sky-500/20"><svg class="w-8 h-8 text-sky-600 dark:text-sky-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.653-.124-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.653.124-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path></svg></div>
+                        <div class="mr-4"><h3 class="text-lg font-semibold text-gray-500 dark:text-gray-400">إجمالي المتدربين</h3><p id="total-trainees" class="text-3xl font-bold text-gray-800 dark:text-gray-100">0</p></div>
+                    </div>
+                    <div class="bg-gray-50 p-6 rounded-lg flex items-center dark:bg-gray-700/50">
+                        <div class="bg-green-100 p-4 rounded-full dark:bg-green-500/20"><svg class="w-8 h-8 text-green-600 dark:text-green-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg></div>
+                        <div class="mr-4"><h3 class="text-lg font-semibold text-gray-500 dark:text-gray-400">أكملوا التدريب</h3><p id="completed-training" class="text-3xl font-bold text-gray-800 dark:text-gray-100">0</p></div>
+                    </div>
+                    <div class="bg-gray-50 p-6 rounded-lg flex items-center dark:bg-gray-700/50">
+                        <div class="bg-indigo-100 p-4 rounded-full dark:bg-indigo-500/20"><svg class="w-8 h-8 text-indigo-600 dark:text-indigo-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg></div>
+                        <div class="mr-4"><h3 class="text-lg font-semibold text-gray-500 dark:text-gray-400">نسبة الإنجاز الكلي</h3><p id="average-completion" class="text-3xl font-bold text-gray-800 dark:text-gray-100">0%</p></div>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow-lg dark:bg-gray-800">
+                <div class="flex justify-between items-center mb-4 flex-wrap gap-4">
+                    <h3 class="text-xl font-bold text-gray-800 dark:text-gray-100">تقدم المتدربين</h3>
+                    <div class="flex items-center gap-2">
+                        <button id="export-report-btn" class="bg-green-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-green-600 transition duration-300 flex items-center space-x-2 space-x-reverse"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg><span>تحميل التقرير</span></button>
+                    </div>
+                </div>
+                <div class="report-table-container">
+                    <table id="report-table" class="w-full text-sm text-left text-gray-500 dark:text-gray-400">
+                        <thead class="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400 sticky top-0">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 sortable-header" data-column="0">#<span class="sort-arrows"><span class="sort-arrow-up">&#9650;</span><span class="sort-arrow-down">&#9660;</span></span></th>
+                                <th scope="col" class="px-6 py-3 sortable-header" data-column="1">اسم المتدرب<span class="sort-arrows"><span class="sort-arrow-up">&#9650;</span><span class="sort-arrow-down">&#9660;</span></span></th>
+                                <th scope="col" class="px-6 py-3 sortable-header" data-column="2">المنشأة<span class="sort-arrows"><span class="sort-arrow-up">&#9650;</span><span class="sort-arrow-down">&#9660;</span></span></th>
+                                <th scope="col" class="px-6 py-3 sortable-header" data-column="3">التخصص<span class="sort-arrows"><span class="sort-arrow-up">&#9650;</span><span class="sort-arrow-down">&#9660;</span></span></th>
+                                <th scope="col" class="px-6 py-3 sortable-header" data-column="4">الفئة<span class="sort-arrows"><span class="sort-arrow-up">&#9650;</span><span class="sort-arrow-down">&#9660;</span></span></th>
+                                <th scope="col" class="px-6 py-3 sortable-header" data-column="5">الفيديوهات المكتملة<span class="sort-arrows"><span class="sort-arrow-up">&#9650;</span><span class="sort-arrow-down">&#9660;</span></span></th>
+                                <th scope="col" class="px-6 py-3 sortable-header" data-column="6">نسبة الإنجاز<span class="sort-arrows"><span class="sort-arrow-up">&#9650;</span><span class="sort-arrow-down">&#9660;</span></span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="trainee-progress-table"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Users View -->
+        <div id="users-view" class="admin-view hidden">
+            <div class="bg-white dark:bg-gray-800/50 rounded-lg shadow-lg p-6 mb-8">
+                 <div class="flex flex-wrap justify-between items-center mb-6 gap-4">
+                    <h2 class="text-3xl font-bold text-gray-800 dark:text-gray-100">إدارة المستخدمين</h2>
+                    <div class="flex items-center gap-2">
+                        <button id="upload-users-btn" class="bg-green-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-green-600 transition duration-300 flex items-center space-x-2 space-x-reverse"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg><span>تحديث المستخدمين</span></button>
+                        <button id="delete-all-users-btn" class="bg-red-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-red-700 transition duration-300 flex items-center space-x-2 space-x-reverse">
+                             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                            <span>حذف كل المستخدمين</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                     <div class="bg-gray-50 p-6 rounded-lg flex items-center dark:bg-gray-700/50">
+                        <div class="bg-sky-100 p-4 rounded-full dark:bg-sky-500/20"><svg class="w-8 h-8 text-sky-600 dark:text-sky-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.653-.124-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.653.124-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path></svg></div>
+                        <div class="mr-4"><h3 class="text-lg font-semibold text-gray-500 dark:text-gray-400">إجمالي الأعداد</h3><p id="total-trainees-stats" class="text-3xl font-bold text-gray-800 dark:text-gray-100">0</p></div>
+                    </div>
+                     <div class="bg-gray-50 p-6 rounded-lg flex items-center dark:bg-gray-700/50">
+                        <div class="bg-teal-100 p-4 rounded-full dark:bg-teal-500/20">
+                           <svg class="w-8 h-8 text-teal-600 dark:text-teal-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18M12 6.75h.008v.008H12V6.75z"></path>
+                            </svg>
+                        </div>
+                        <div class="mr-4"><h3 class="text-lg font-semibold text-gray-500 dark:text-gray-400">إجمالي المنشآت</h3><p id="total-facilities-stats" class="text-3xl font-bold text-gray-800 dark:text-gray-100">0</p></div>
+                    </div>
+                    <div class="bg-gray-50 p-6 rounded-lg flex items-center dark:bg-gray-700/50">
+                        <div class="bg-indigo-100 p-4 rounded-full dark:bg-indigo-500/20">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-indigo-600 dark:text-indigo-300" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                <path d="M6 4h-1a2 2 0 0 0 -2 2v3.5h0a5.5 5.5 0 0 0 11 0v-3.5a2 2 0 0 0 -2 -2h-1" />
+                                <path d="M8 15a6 6 0 1 0 12 0v-3" />
+                                <path d="M11 3v2" />
+                                <path d="M6 3v2" />
+                                <path d="M20 10m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+                            </svg>
+                        </div>
+                        <div class="mr-4"><h3 class="text-lg font-semibold text-gray-500 dark:text-gray-400">إجمالي التخصصات</h3><p id="total-specialities-stats" class="text-3xl font-bold text-gray-800 dark:text-gray-100">0</p></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow-lg dark:bg-gray-800">
+                <h3 class="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4">قائمة المتدربين</h3>
+                <div class="report-table-container">
+                    <table id="trainees-table" class="w-full text-sm text-left text-gray-500 dark:text-gray-400">
+                         <thead class="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400 sticky top-0">
+                            <tr>
+                                <th class="px-6 py-3">كود الموظف</th>
+                                <th class="px-6 py-3">اسم المتدرب</th>
+                                <th class="px-6 py-3">المنشأة</th>
+                                <th class="px-6 py-3">التخصص</th>
+                                <th class="px-6 py-3">الفئة</th>
+                                <th class="px-6 py-3">إجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Videos View -->
+        <div id="videos-view" class="admin-view hidden">
+            <div class="flex justify-between items-center mb-6">
+                <div class="flex items-center gap-4">
+                    <button id="back-to-folders-btn" class="bg-gray-200 text-gray-700 p-2 rounded-full hover:bg-gray-300 transition duration-300 hidden dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                        </svg>
+                    </button>
+                    <h2 id="view-title" class="text-3xl font-bold text-gray-800 dark:text-gray-100">الدورات التدريبية</h2>
+                </div>
+                <div id="controls-container" class="flex flex-wrap justify-end items-center gap-2">
+                     <button id="import-btn" class="bg-white text-gray-700 font-bold py-2 px-4 rounded-lg shadow hover:bg-gray-50 transition duration-300 flex items-center space-x-2 space-x-reverse border border-gray-300 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-600"><svg class="w-5 h-5 text-teal-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg><span>استيراد فيديوهات</span></button>
+                     <button id="export-btn" class="bg-white text-gray-700 font-bold py-2 px-4 rounded-lg shadow hover:bg-gray-50 transition duration-300 flex items-center space-x-2 space-x-reverse border border-gray-300 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-600"><svg class="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg><span>تصدير فيديوهات</span></button>
+                    <button id="add-video-btn" class="bg-white text-gray-700 font-bold py-2 px-4 rounded-lg shadow hover:bg-gray-50 transition duration-300 flex items-center space-x-2 space-x-reverse border border-gray-300 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-600"><svg class="w-5 h-5 text-sky-500" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v4h4a1 1 0 110 2h-4v4a1 1 0 11-2 0v-4H5a1 1 0 110-2h4V4a1 1 0 011-1z" clip-rule="evenodd"></path></svg><span>إضافة فيديو</span></button>
+                </div>
+            </div>
+            <div id="trainee-progress-container" class="mb-6 bg-white p-4 rounded-lg shadow-lg hidden dark:bg-gray-800">
+                <div class="flex justify-between items-center mb-2"><span class="font-bold text-gray-700 dark:text-gray-200">تقدمك</span><span id="progress-text" class="text-sm font-semibold text-teal-600 dark:text-teal-400">0/0</span></div>
+                <div class="w-full bg-gray-200 rounded-full h-4 dark:bg-gray-700"><div id="progress-bar" class="bg-teal-500 h-4 rounded-full progress-bar" style="width: 0%"></div></div>
+            </div>
+            <div id="category-folders-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
+            <div id="videos-grid-container" class="hidden">
+                <div id="videos-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
+            </div>
+        </div>
+
+         <!-- Settings View -->
+        <div id="settings-view" class="admin-view hidden">
+            <h2 class="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-6">الإعدادات</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Admins Management -->
+                <div class="bg-white p-6 rounded-lg shadow-lg dark:bg-gray-800">
+                    <h3 class="text-xl font-bold mb-4">إدارة صلاحيات الأدمن</h3>
+                    <!-- Add Admin Form -->
+                    <form id="add-admin-form" class="mb-6 space-y-4">
+                        <h4 class="font-semibold">إضافة مستخدم جديد</h4>
+                        <div>
+                            <label for="new-admin-username" class="block text-sm font-medium text-gray-700 dark:text-gray-300">اسم المستخدم</label>
+                            <input type="text" id="new-admin-username" class="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600" required>
+                        </div>
+                        <div>
+                            <label for="new-admin-password" class="block text-sm font-medium text-gray-700 dark:text-gray-300">كلمة المرور</label>
+                            <input type="password" id="new-admin-password" class="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600" required>
+                        </div>
+                        <div>
+                            <label for="new-admin-role" class="block text-sm font-medium text-gray-700 dark:text-gray-300">الصلاحية</label>
+                            <select id="new-admin-role" class="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600">
+                                <option value="superadmin">سوبر أدمن</option>
+                                <option value="facilityAdmin">أدمن منشأة</option>
+                            </select>
+                        </div>
+                         <div id="facility-selection-container" class="hidden">
+                            <label for="new-admin-facility" class="block text-sm font-medium text-gray-700 dark:text-gray-300">المنشأة</label>
+                            <select id="new-admin-facility" class="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600"></select>
+                        </div>
+                        <button type="submit" class="bg-sky-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-sky-700">إضافة مستخدم</button>
+                    </form>
+                    <hr class="dark:border-gray-600 my-6">
+                    <!-- Admin Users List -->
+                    <h4 class="font-semibold mb-4">المستخدمون الحاليون</h4>
+                    <div class="report-table-container">
+                         <table id="admin-users-table" class="w-full text-sm text-left text-gray-500 dark:text-gray-400">
+                            <thead class="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
+                                <tr>
+                                    <th class="px-6 py-3">اسم المستخدم</th>
+                                    <th class="px-6 py-3">الصلاحية</th>
+                                    <th class="px-6 py-3">المنشأة</th>
+                                    <th class="px-6 py-3">إجراء</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- JS will populate this -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <!-- Password Change & Reset -->
+                <div class="space-y-8">
+                    <div class="bg-white p-6 rounded-lg shadow-lg dark:bg-gray-800">
+                        <h3 id="change-password-title" class="text-xl font-bold mb-4">تغيير كلمة المرور</h3>
+                        <form id="change-password-form" class="space-y-4">
+                             <div>
+                                <label for="current-password" id="current-password-label" class="block text-sm font-medium text-gray-700 dark:text-gray-300">كلمة المرور الحالية</label>
+                                <input type="password" id="current-password" class="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600" required>
+                            </div>
+                            <div>
+                                <label for="new-password" class="block text-sm font-medium text-gray-700 dark:text-gray-300">كلمة المرور الجديدة</label>
+                                <input type="password" id="new-password" class="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600" required>
+                            </div>
+                             <div>
+                                <label for="confirm-new-password" class="block text-sm font-medium text-gray-700 dark:text-gray-300">تأكيد كلمة المرور الجديدة</label>
+                                <input type="password" id="confirm-new-password" class="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600" required>
+                            </div>
+                            <button type="submit" class="bg-green-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-green-600">تغيير كلمة المرور</button>
+                        </form>
+                    </div>
+                     <div class="bg-white p-6 rounded-lg shadow-lg dark:bg-gray-800">
+                        <h3 class="text-xl font-bold mb-4">إعادة تعيين التقدم</h3>
+                        <p class="text-gray-600 dark:text-gray-400 mb-4">سيؤدي هذا الإجراء إلى حذف جميع بيانات مشاهدة الفيديوهات لجميع المتدربين. لا يمكن التراجع عن هذا الإجراء.</p>
+                        <button id="reset-progress-btn" class="bg-red-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-red-700 transition duration-300 flex items-center space-x-2 space-x-reverse">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                            <span>إعادة تعيين التقدم</span>
+                        </button>
+                     </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================================== /ADMIN VIEWS ================================== -->
+
+    </main>
+
+    <!-- Modals -->
+    <div id="video-modal" class="fixed inset-0 bg-black bg-opacity-70 z-50 flex justify-center items-center p-4 hidden modal-backdrop">
+        <div class="bg-white rounded-lg w-full max-w-4xl max-h-full overflow-hidden modal-content scale-95 dark:bg-gray-800">
+            <div class="flex justify-between items-center p-4 border-b dark:border-gray-700">
+                <h3 id="video-modal-title" class="text-xl font-bold dark:text-gray-100"></h3>
+                <div class="flex items-center space-x-2 space-x-reverse">
+                    <button id="fullscreen-btn" title="ملء الشاشة" class="text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white p-1 rounded-full">
+                        <svg id="enter-fullscreen-icon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M20.25 3.75v4.5m0-4.5h-4.5m4.5 0L15 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15m11.25 5.25v-4.5m0 4.5h-4.5m4.5 0L15 15" />
+                        </svg>
+                        <svg id="exit-fullscreen-icon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                           <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9V4.5M15 9h4.5M15 9l5.25-5.25M15 15v4.5M15 15h4.5M15 15l5.25 5.25" />
+                        </svg>
+                    </button>
+                    <button id="close-video-modal" class="text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white text-3xl leading-none">&times;</button>
+                </div>
+            </div>
+            <div class="p-4">
+                <div class="aspect-w-16 aspect-h-9 bg-black rounded-lg">
+                    <video id="video-player" class="w-full h-full" controls></video>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="upload-modal" class="fixed inset-0 bg-black bg-opacity-70 z-50 flex justify-center items-center p-4 hidden modal-backdrop"><div class="bg-white rounded-lg w-full max-w-lg modal-content scale-95 dark:bg-gray-800"><div class="flex justify-between items-center p-4 border-b dark:border-gray-700"><h3 class="text-xl font-bold dark:text-gray-100">إضافة فيديو تدريبي جديد</h3><button id="close-upload-modal" class="text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white text-3xl leading-none">&times;</button></div><form id="upload-form" class="p-6 space-y-4"><div><label for="video-title" class="block text-sm font-medium text-gray-700 mb-1 dark:text-gray-300">عنوان الفيديو</label><input type="text" id="video-title" class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white" required></div><div><label for="video-desc" class="block text-sm font-medium text-gray-700 mb-1 dark:text-gray-300">وصف قصير</label><textarea id="video-desc" rows="2" class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white" required></textarea></div><div><label for="video-category" class="block text-sm font-medium text-gray-700 mb-1 dark:text-gray-300">الفئة</label><select id="video-category" class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white" required></select></div><div><label for="video-file-input" class="w-full bg-gray-200 text-gray-700 font-bold py-2 px-4 rounded-lg hover:bg-gray-300 cursor-pointer inline-block text-center dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">اختر ملف الفيديو (mp4, webm)</label><input type="file" id="video-file-input" class="hidden-input" accept="video/*"><span id="selected-video-file-name" class="text-sm text-gray-500 mt-1 block dark:text-gray-400"></span></div><div><label for="thumbnail-file-input" class="w-full bg-gray-200 text-gray-700 font-bold py-2 px-4 rounded-lg hover:bg-gray-300 cursor-pointer inline-block text-center dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">اختر صورة مصغرة (jpg, png)</label><input type="file" id="thumbnail-file-input" class="hidden-input" accept="image/*"><span id="selected-thumbnail-file-name" class="text-sm text-gray-500 mt-1 block dark:text-gray-400"></span></div><div id="form-error" class="text-red-500 text-sm hidden">الرجاء ملء جميع الحقول.</div><div class="text-left"><button type="submit" class="bg-sky-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-sky-700">إضافة الفيديو</button></div></form></div></div>
+    <div id="confirm-modal" class="fixed inset-0 bg-black bg-opacity-70 z-50 flex justify-center items-center p-4 hidden modal-backdrop"><div class="bg-white rounded-lg w-full max-w-sm modal-content scale-95 dark:bg-gray-800"><div class="p-6 text-center"><svg aria-hidden="true" class="mx-auto mb-4 w-14 h-14 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg><h3 id="confirm-modal-text" class="mb-5 text-lg font-normal text-gray-500 dark:text-gray-400"></h3><button id="confirm-action-btn" class="text-white bg-red-600 hover:bg-red-800 focus:ring-4 focus:outline-none focus:ring-red-300 font-medium rounded-lg text-sm inline-flex items-center px-5 py-2.5 text-center mr-2">نعم، أنا متأكد</button><button id="cancel-action-btn" class="text-gray-500 bg-white hover:bg-gray-100 focus:ring-4 focus:outline-none focus:ring-gray-200 rounded-lg border border-gray-200 text-sm font-medium px-5 py-2.5 hover:text-gray-900 focus:z-10 dark:bg-gray-700 dark:text-gray-300 dark:border-gray-500 dark:hover:text-white dark:hover:bg-gray-600">إلغاء</button></div></div></div>
+    
+    <!-- Change User Password Modal (for Master Admin) -->
+    <div id="change-user-password-modal" class="fixed inset-0 bg-black bg-opacity-70 z-50 flex justify-center items-center p-4 hidden modal-backdrop">
+        <div class="bg-white rounded-lg w-full max-w-sm modal-content scale-95 dark:bg-gray-800">
+            <div class="flex justify-between items-center p-4 border-b dark:border-gray-700">
+                <h3 id="change-user-password-modal-title" class="text-xl font-bold dark:text-gray-100">تغيير كلمة المرور</h3>
+                <button id="close-change-user-password-modal" class="text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white text-3xl leading-none">&times;</button>
+            </div>
+            <form id="change-user-password-form" class="p-6 space-y-4">
+                <input type="hidden" id="username-to-edit">
+                <div>
+                    <label for="new-user-password" class="block text-sm font-medium text-gray-700 dark:text-gray-300">كلمة المرور الجديدة</label>
+                    <input type="password" id="new-user-password" class="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600" required>
+                </div>
+                <div>
+                    <label for="confirm-new-user-password" class="block text-sm font-medium text-gray-700 dark:text-gray-300">تأكيد كلمة المرور الجديدة</label>
+                    <input type="password" id="confirm-new-user-password" class="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600" required>
+                </div>
+                <button type="submit" class="w-full bg-green-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-green-600">تحديث كلمة المرور</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="notification-toast" class="fixed bottom-5 right-5 bg-green-500 text-white py-3 px-6 rounded-lg shadow-xl transition-opacity duration-300 opacity-0 z-[70]"><p id="notification-message"></p></div>
+
+    <input type="file" id="import-file-input" class="hidden-input" accept=".json">
+    <input type="file" id="users-file-input" class="hidden-input" accept=".csv">
+
+    <script>
+        let db;
+        let userRole = sessionStorage.getItem('userRole');
+        let loggedInUser = JSON.parse(sessionStorage.getItem('loggedInUser'));
+        let currentAction = null;
+        let actionPayload = null;
+        let sortState = { column: 0, direction: 'none' };
+        let originalReportData = [];
+        let adminCategoryView = null; 
+
+        const dbName = 'OfflineTrainingPlatformDB_Shared_v11';
+        const videoStoreName = 'videos';
+        const userStoreName = 'users';
+        const progressStoreName = 'progress';
+        const adminStoreName = 'admins';
+        
+        const CATEGORIES = [
+            "عام", "Physician", "Pharmacist", "Dentist", "Nurse", "Lab Technician", 
+            "CMO Agent", "Administrative", "HR", "Fin & Acct Spl", "Inventory Person",
+            "Radiologist", "Others Staff"
+        ];
+        
+        const USER_ID_KEY = 'Practitioner ID';
+        const USER_PRACTITIONER_ID_KEY = 'practitionerId';
+        const USER_NAME_KEY = 'Practitioner English Name';
+        const USER_CATEGORY_KEY = 'Practitioner Type Name';
+        const USER_FACILITY_KEY = 'English Facility Name';
+        const USER_SPECIALITY_KEY = 'Practitioner Speciality Name';
+
+        const notificationToast = document.getElementById('notification-toast');
+        const notificationMessage = document.getElementById('notification-message');
+        let notificationTimeout;
+
+        function showNotification(message, type = 'success') {
+            clearTimeout(notificationTimeout);
+            notificationMessage.textContent = message;
+            notificationToast.classList.remove('bg-green-500', 'bg-red-500', 'bg-blue-500');
+            if (type === 'error') notificationToast.classList.add('bg-red-500');
+            else if (type === 'info') notificationToast.classList.add('bg-blue-500');
+            else notificationToast.classList.add('bg-green-500');
+            notificationToast.classList.remove('opacity-0');
+            notificationTimeout = setTimeout(() => notificationToast.classList.add('opacity-0'), 5000);
+        }
+
+        // Catch unhandled errors that might crash the app, especially during file operations
+        window.addEventListener('unhandledrejection', function(event) {
+            console.error('Unhandled Promise Rejection:', event.reason);
+            showNotification('حدث خطأ غير متوقع. قد يكون بسبب ملف كبير جداً أو مشكلة في البيانات.', 'error');
+        });
+        window.onerror = function(message, source, lineno, colno, error) {
+            console.error('Unhandled Error:', message, error);
+            showNotification('حدث خطأ فادح. الرجاء تحديث الصفحة.', 'error');
+        };
+
+        function initDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(dbName, 12); // <-- Version bumped to 12
+                request.onerror = e => reject('DB Error: ' + e.target.errorCode);
+                request.onupgradeneeded = async e => {
+                    const dbInstance = e.target.result;
+                    if (!dbInstance.objectStoreNames.contains(videoStoreName)) {
+                        const videoStore = dbInstance.createObjectStore(videoStoreName, { keyPath: 'id', autoIncrement: true });
+                        videoStore.createIndex('category', 'category', { unique: false });
+                    }
+                    if (!dbInstance.objectStoreNames.contains(userStoreName)) {
+                        dbInstance.createObjectStore(userStoreName, { keyPath: USER_PRACTITIONER_ID_KEY });
+                    }
+                    if (!dbInstance.objectStoreNames.contains(progressStoreName)) {
+                        const progressStore = dbInstance.createObjectStore(progressStoreName, { keyPath: 'id', autoIncrement: true });
+                        progressStore.createIndex('userId_videoId', ['userId', 'videoId'], { unique: true });
+                    }
+                     if (!dbInstance.objectStoreNames.contains(adminStoreName)) {
+                        const adminStore = dbInstance.createObjectStore(adminStoreName, { keyPath: 'username' });
+                        adminStore.transaction.oncomplete = () => {
+                             const tx = dbInstance.transaction(adminStoreName, 'readwrite');
+                             tx.objectStore(adminStoreName).put({ 
+                                username: 'admin', 
+                                password: 'Admin1234', 
+                                role: 'superadmin',
+                                facility: 'All'
+                             });
+                             tx.objectStore(adminStoreName).put({
+                                username: 'masteradmin',
+                                password: 'MasterPassword123!',
+                                role: 'masteradmin',
+                                facility: 'All'
+                             });
+                        };
+                    } else {
+                        // If the store already exists, we are upgrading. Make sure masteradmin is present.
+                        const tx = e.target.transaction;
+                        const adminStore = tx.objectStore(adminStoreName);
+                        // Use .put() to add if not exists, or update if it does.
+                        adminStore.put({
+                            username: 'masteradmin',
+                            password: 'MasterPassword123!',
+                            role: 'masteradmin',
+                            facility: 'All'
+                        });
+                    }
+                };
+                request.onsuccess = e => { db = e.target.result; resolve(); };
+            });
+        }
+
+        function saveData(storeName, data) { return new Promise((resolve, reject) => { const tx = db.transaction([storeName], 'readwrite'); tx.onabort = e => reject('Save Aborted: ' + e.target.error); tx.onerror = e => reject('Save Error: ' + e.target.error); tx.objectStore(storeName).put(data).onsuccess = resolve; }); }
+        function getAllData(storeName) { return new Promise((resolve, reject) => { db.transaction(storeName).objectStore(storeName).getAll().onsuccess = e => resolve(e.target.result); db.transaction(storeName).onerror = e => reject('Get All Error: ' + e.target.error); }); }
+        function getDataById(storeName, id) { return new Promise((resolve, reject) => { db.transaction(storeName).objectStore(storeName).get(id).onsuccess = e => resolve(e.target.result); db.transaction(storeName).onerror = e => reject('Get By ID Error: ' + e.target.error); }); }
+        function deleteData(storeName, id) { return new Promise((resolve, reject) => { const tx = db.transaction([storeName], 'readwrite'); tx.objectStore(storeName).delete(id).onsuccess = resolve; tx.onerror = e => reject('Delete Error: ' + e.target.error); }); }
+        function clearStore(storeName) { return new Promise((resolve, reject) => { const tx = db.transaction([storeName], 'readwrite'); tx.objectStore(storeName).clear().onsuccess = resolve; tx.onerror = e => reject('Clear Error: ' + e.target.error); }); }
+        function fileToBase64(file) { return new Promise((resolve, reject) => { const reader = new FileReader(); reader.readAsDataURL(file); reader.onload = () => resolve(reader.result); reader.onerror = error => reject(error); }); }
+        function dataURLtoBlob(dataurl) { const arr = dataurl.split(','), mime = arr[0].match(/:(.*?);/)[1], bstr = atob(arr[1]); let n = bstr.length; const u8arr = new Uint8Array(n); while(n--){ u8arr[n] = bstr.charCodeAt(n); } return new Blob([u8arr], {type:mime}); }
+        
+        async function markVideoAsWatched(userId, videoId) {
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction([progressStoreName], 'readwrite');
+                const store = tx.objectStore(progressStoreName);
+                const index = store.index('userId_videoId');
+                const request = index.get([userId, videoId]);
+                request.onsuccess = () => { if (!request.result) { store.add({ userId, videoId }); } resolve(); };
+                request.onerror = (e) => reject('Error checking progress: ' + e.target.error);
+            });
+        }
+
+        async function getUserProgress(userId) {
+            const allProgress = await getAllData(progressStoreName);
+            return allProgress.filter(p => p.userId === userId);
+        }
+
+        const roleSelectionModal = document.getElementById('role-selection-modal');
+        const adminLoginModal = document.getElementById('admin-login-modal');
+        const loginModal = document.getElementById('login-modal');
+        const videoModal = document.getElementById('video-modal');
+        const uploadModal = document.getElementById('upload-modal');
+        const confirmModal = document.getElementById('confirm-modal');
+        const mainContent = document.querySelector('main');
+        const navBar = document.querySelector('nav');
+        const globalThemeToggle = document.getElementById('global-theme-toggle');
+        const pageLogo = document.getElementById('page-logo');
+
+        function openModal(modal) { modal.classList.remove('hidden'); setTimeout(() => modal.querySelector('.modal-content').classList.remove('scale-95'), 10); }
+        function closeModal(modal) {
+            const modalContent = modal.querySelector('.modal-content');
+            modalContent.classList.add('scale-95');
+            setTimeout(() => { 
+                modal.classList.add('hidden'); 
+                if(modal === videoModal) {
+                    const enterIcon = document.getElementById('enter-fullscreen-icon');
+                    const exitIcon = document.getElementById('exit-fullscreen-icon');
+                    if (videoModal.classList.contains('p-0')) {
+                        videoModal.classList.remove('p-0');
+                        videoModal.classList.add('p-4', 'items-center');
+                        modalContent.classList.remove('w-screen', 'h-screen');
+                        modalContent.classList.add('max-w-4xl', 'max-h-full', 'rounded-lg');
+                        enterIcon.classList.remove('hidden');
+                        exitIcon.classList.add('hidden');
+                    }
+                    const p = document.getElementById('video-player'); 
+                    if(p.src) URL.revokeObjectURL(p.src); 
+                    p.pause(); 
+                    p.src = ''; 
+                } 
+            }, 300); 
+        }
+
+        async function renderContent() {
+            if (userRole === 'viewer') {
+                 await renderVideosForViewer();
+            } else {
+                 showAdminView('admin-dashboard-view');
+            }
+        }
+
+        async function renderCategoryFolders() {
+            document.getElementById('category-folders-grid').classList.remove('hidden');
+            document.getElementById('videos-grid-container').classList.add('hidden');
+            const foldersGrid = document.getElementById('category-folders-grid');
+            const allVideos = await getAllData(videoStoreName);
+            const videosByCategory = allVideos.reduce((acc, video) => {
+                const category = video.category || 'غير مصنف';
+                acc[category] = (acc[category] || 0) + 1;
+                return acc;
+            }, {});
+
+            foldersGrid.innerHTML = '';
+            if (Object.keys(videosByCategory).length === 0) {
+                foldersGrid.innerHTML = `<p class="text-gray-500 col-span-full text-center dark:text-gray-400">لا توجد فئات. قم بإضافة بعض الفيديوهات أولاً.</p>`;
+                return;
+            }
+
+            CATEGORIES.forEach(category => {
+                if (videosByCategory[category]) {
+                    const count = videosByCategory[category];
+                    const folderEl = document.createElement('div');
+                    folderEl.className = 'bg-white dark:bg-gray-800 rounded-lg shadow-md p-4 flex items-center space-x-4 space-x-reverse cursor-pointer category-folder';
+                    folderEl.dataset.category = category;
+                    folderEl.innerHTML = `
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-sky-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                        </svg>
+                        <div>
+                            <h3 class="text-lg font-bold text-gray-800 dark:text-gray-100">${category}</h3>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">${count} فيديو</p>
+                        </div>
+                    `;
+                    folderEl.addEventListener('click', () => {
+                        adminCategoryView = category;
+                        renderVideosForCategory(category);
+                    });
+                    foldersGrid.appendChild(folderEl);
+                }
+            });
+        }
+
+        async function renderVideosForCategory(category) {
+            document.getElementById('back-to-folders-btn').classList.remove('hidden');
+            document.getElementById('view-title').textContent = `فئة: ${category}`;
+            document.getElementById('category-folders-grid').classList.add('hidden');
+            document.getElementById('videos-grid-container').classList.remove('hidden');
+            const videosGrid = document.getElementById('videos-grid');
+            const allVideos = await getAllData(videoStoreName);
+            const videosToDisplay = allVideos.filter(v => v.category === category);
+            
+            videosGrid.innerHTML = '';
+            if (videosToDisplay.length === 0) {
+                videosGrid.innerHTML = `<p class="text-gray-500 col-span-full text-center dark:text-gray-400">لا توجد فيديوهات في هذه الفئة.</p>`;
+            }
+            videosToDisplay.forEach((video, index) => {
+                const deleteButtonHTML = `<button class="delete-btn absolute top-2 left-2 bg-red-600 text-white rounded-full p-2 w-8 h-8 flex items-center justify-center hover:bg-red-700" data-db-id="${video.id}" title="حذف الفيديو">&times;</button>`;
+                const serialNumberHTML = `<div class="absolute top-2 right-2 bg-sky-600 text-white text-xs font-bold rounded-full h-6 w-6 flex items-center justify-center z-10">${index + 1}</div>`;
+                videosGrid.innerHTML += `
+                    <div class="bg-white rounded-lg shadow-lg overflow-hidden transform hover:-translate-y-1 transition-transform duration-300 video-card relative dark:bg-gray-800">
+                        <div class="relative">
+                            <img class="w-full h-48 object-cover cursor-pointer" src="${video.thumbnailBase64}" alt="${video.title}" data-db-id="${video.id}">
+                        </div>
+                        ${serialNumberHTML}
+                        <div class="p-4">
+                            <h3 class="text-lg font-bold mb-2 dark:text-gray-100">${video.title}</h3>
+                            <p class="text-gray-600 text-sm dark:text-gray-400">${video.description}</p>
+                        </div>
+                        ${deleteButtonHTML}
+                    </div>`;
+            });
+            addCardEventListeners();
+        }
+
+        async function renderVideosForViewer() {
+            showAdminView('videos-view');
+            const videosGrid = document.getElementById('videos-grid');
+            document.getElementById('category-folders-grid').classList.add('hidden');
+            document.getElementById('videos-grid-container').classList.remove('hidden');
+            document.getElementById('controls-container').classList.add('hidden');
+
+
+            let allVideos = await getAllData(videoStoreName);
+            let userProgress = [];
+            let videosToDisplay = [];
+
+            if (loggedInUser) {
+                userProgress = await getUserProgress(loggedInUser[USER_PRACTITIONER_ID_KEY]);
+                const userCategory = loggedInUser[USER_CATEGORY_KEY] || 'عام';
+                videosToDisplay = allVideos.filter(v => v.category === userCategory || v.category === 'عام');
+            }
+
+            videosGrid.innerHTML = '';
+            if (videosToDisplay.length === 0) { videosGrid.innerHTML = `<p class="text-gray-500 col-span-full text-center dark:text-gray-400">لا توجد فيديوهات مخصصة لك بعد.</p>`; }
+            
+            videosToDisplay.forEach((video, index) => {
+                const isWatched = userProgress.some(p => p.videoId === video.id);
+                const watchedClass = isWatched ? 'watched' : '';
+                const serialNumberHTML = `<div class="absolute top-2 right-2 bg-sky-600 text-white text-xs font-bold rounded-full h-6 w-6 flex items-center justify-center z-10">${index + 1}</div>`;
+                const categoryBadge = `<span class="category-badge">${video.category}</span>`;
+                
+                videosGrid.innerHTML += `
+                    <div class="bg-white rounded-lg shadow-lg overflow-hidden transform hover:-translate-y-1 transition-transform duration-300 video-card relative ${watchedClass} dark:bg-gray-800">
+                        <div class="relative">
+                            <img class="w-full h-48 object-cover cursor-pointer" src="${video.thumbnailBase64}" alt="${video.title}" data-db-id="${video.id}">
+                            <div class="watched-overlay"><svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 text-green-400" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" /></svg></div>
+                            ${categoryBadge}
+                        </div>
+                        ${serialNumberHTML}
+                        <div class="p-4">
+                            <h3 class="text-lg font-bold mb-2 dark:text-gray-100">${video.title}</h3>
+                            <p class="text-gray-600 text-sm dark:text-gray-400">${video.description}</p>
+                        </div>
+                    </div>`;
+            });
+            addCardEventListeners();
+            updateTraineeProgressUI();
+        }
+
+        function addCardEventListeners() {
+            document.querySelectorAll('img[data-db-id]').forEach(img => {
+                img.addEventListener('click', async () => {
+                    const videoId = parseInt(img.dataset.dbId);
+                    const data = await getDataById(videoStoreName, videoId);
+                    if (data && data.videoFileBlob) {
+                        const videoPlayer = document.getElementById('video-player');
+                        if (videoPlayer.src) URL.revokeObjectURL(videoPlayer.src);
+                        videoPlayer.src = URL.createObjectURL(data.videoFileBlob);
+                        document.getElementById('video-modal-title').textContent = data.title;
+                        openModal(videoModal);
+
+                        if (userRole === 'viewer' && loggedInUser) {
+                            videoPlayer.onended = async () => {
+                                await markVideoAsWatched(loggedInUser[USER_PRACTITIONER_ID_KEY], videoId);
+                                img.closest('.video-card').classList.add('watched');
+                                updateTraineeProgressUI();
+                            };
+                        }
+                    }
+                });
+            });
+            if (userRole === 'superadmin') {
+                document.querySelectorAll('.delete-btn').forEach(btn => { btn.addEventListener('click', (e) => { e.stopPropagation(); currentAction = 'deleteVideo'; actionPayload = parseInt(e.currentTarget.dataset.dbId); document.getElementById('confirm-modal-text').textContent = 'هل أنت متأكد من حذف هذا الفيديو؟'; openModal(confirmModal); }); });
+            }
+        }
+
+        async function updateTraineeProgressUI() {
+            if (!loggedInUser || userRole !== 'viewer') return;
+            const allVideos = await getAllData(videoStoreName);
+            const userCategory = loggedInUser[USER_CATEGORY_KEY] || 'عام';
+            const requiredVideos = allVideos.filter(v => v.category === userCategory || v.category === 'عام');
+            const totalVideos = requiredVideos.length;
+
+            if (totalVideos === 0) { document.getElementById('trainee-progress-container').classList.add('hidden'); return; }
+            
+            const userProgress = await getUserProgress(loggedInUser[USER_PRACTITIONER_ID_KEY]);
+            const watchedRequiredVideoIds = new Set(requiredVideos.map(v => v.id));
+            const watchedCount = userProgress.filter(p => watchedRequiredVideoIds.has(p.videoId)).length;
+
+            const percentage = totalVideos > 0 ? Math.round((watchedCount / totalVideos) * 100) : 0;
+            
+            document.getElementById('progress-text').textContent = `${watchedCount}/${totalVideos}`;
+            document.getElementById('progress-bar').style.width = `${percentage}%`;
+            document.getElementById('trainee-progress-container').classList.remove('hidden');
+        }
+
+        function getSelectedFilterValues(panelId) {
+            return Array.from(document.querySelectorAll(`#${panelId} input[type="checkbox"]:checked:not(.select-all)`)).map(cb => cb.value);
+        }
+
+        async function updateAdminDashboard() {
+            // Close filter panels for better UX
+            document.querySelectorAll('.filter-dropdown-panel').forEach(p => p.classList.add('hidden'));
+
+            const allUsers = await getAllData(userStoreName);
+            const allProgress = await getAllData(progressStoreName);
+            const allVideos = await getAllData(videoStoreName);
+
+            const selectedFacilities = getSelectedFilterValues('facility-filter-panel');
+            const selectedCategories = getSelectedFilterValues('category-filter-panel');
+            const selectedSpecialities = getSelectedFilterValues('speciality-filter-panel');
+
+            let filteredUsers = [...allUsers]; // Create a copy to avoid mutation issues
+
+            if (userRole === 'facilityAdmin') {
+                // Facility admins can only see their own facility's users
+                filteredUsers = filteredUsers.filter(u => u[USER_FACILITY_KEY] === loggedInUser.facility);
+            } else { // Super Admin can filter by any facility
+                if (selectedFacilities.length > 0) {
+                    filteredUsers = filteredUsers.filter(u => u[USER_FACILITY_KEY] && selectedFacilities.includes(u[USER_FACILITY_KEY]));
+                }
+            }
+
+            // Apply additional filters on the (already potentially filtered) list
+            if (selectedCategories.length > 0) {
+                filteredUsers = filteredUsers.filter(u => u[USER_CATEGORY_KEY] && selectedCategories.includes(u[USER_CATEGORY_KEY]));
+            }
+            if (selectedSpecialities.length > 0) {
+                filteredUsers = filteredUsers.filter(u => u[USER_SPECIALITY_KEY] && selectedSpecialities.includes(u[USER_SPECIALITY_KEY]));
+            }
+
+            const videosPerCategory = allVideos.reduce((acc, video) => {
+                acc[video.category] = (acc[video.category] || 0) + 1;
+                return acc;
+            }, {});
+            const generalVideosCount = videosPerCategory['عام'] || 0;
+
+            const totalTrainees = filteredUsers.length;
+            let completedTrainingCount = 0;
+            let totalCompletionPercentageSum = 0;
+            originalReportData = [];
+
+            if (totalTrainees === 0) {
+                document.getElementById('trainee-progress-table').innerHTML = `<tr><td colspan="7" class="px-6 py-4 text-center">لا يوجد متدربون يطابقون معايير البحث.</td></tr>`;
+                document.getElementById('total-trainees').textContent = 0;
+                document.getElementById('completed-training').textContent = 0;
+                document.getElementById('average-completion').textContent = `0%`;
+                return;
+            }
+
+            let sequence = 1;
+            for (const user of filteredUsers) {
+                const userCategory = user[USER_CATEGORY_KEY] || 'عام';
+                const requiredVideosCount = (videosPerCategory[userCategory] || 0) + generalVideosCount;
+                
+                const userProgressRecords = allProgress.filter(p => p.userId === user[USER_PRACTITIONER_ID_KEY]);
+                const watchedCount = userProgressRecords.length;
+
+                const completion = requiredVideosCount > 0 ? Math.min(100, Math.round((watchedCount / requiredVideosCount) * 100)) : 0;
+                totalCompletionPercentageSum += completion;
+
+                if (requiredVideosCount > 0 && watchedCount >= requiredVideosCount) {
+                    completedTrainingCount++;
+                }
+                
+                originalReportData.push({
+                    sequence: sequence++,
+                    name: user[USER_NAME_KEY] || '-',
+                    facility: user[USER_FACILITY_KEY] || '-',
+                    speciality: user[USER_SPECIALITY_KEY] || '-',
+                    category: userCategory,
+                    completed: `${watchedCount} / ${requiredVideosCount}`,
+                    percentage: completion
+                });
+            }
+
+            renderTable(originalReportData);
+
+            const averageCompletion = totalTrainees > 0 ? Math.round(totalCompletionPercentageSum / totalTrainees) : 0;
+            document.getElementById('total-trainees').textContent = totalTrainees;
+            document.getElementById('completed-training').textContent = completedTrainingCount;
+            document.getElementById('average-completion').textContent = `${averageCompletion}%`;
+        }
+        
+        function updateFilterButtonText(btnId, panelId, defaultText) {
+            const btnSpan = document.querySelector(`#${btnId} span`);
+            const selectedCount = document.querySelectorAll(`#${panelId} input:checked:not(.select-all)`).length;
+            if (selectedCount === 0) {
+                btnSpan.textContent = defaultText;
+            } else {
+                btnSpan.textContent = `${selectedCount} اختيار`;
+            }
+        }
+
+        function populateFilters(usersToConsider) {
+            const facilityPanel = document.getElementById('facility-filter-panel');
+            const categoryPanel = document.getElementById('category-filter-panel');
+            const specialityPanel = document.getElementById('speciality-filter-panel');
+            
+            const facilities = [...new Set(usersToConsider.map(u => u[USER_FACILITY_KEY]).filter(Boolean))].sort();
+            const categories = [...new Set(usersToConsider.map(u => u[USER_CATEGORY_KEY]).filter(Boolean))].sort();
+            const specialities = [...new Set(usersToConsider.map(u => u[USER_SPECIALITY_KEY]).filter(Boolean))].sort();
+
+
+            const createOptions = (items) => {
+                let html = '';
+                items.forEach(item => {
+                     html += `
+                        <label>
+                            <input type="checkbox" value="${item}" class="form-checkbox h-4 w-4 text-sky-600 rounded">
+                            <span class="text-sm dark:text-gray-200">${item}</span>
+                        </label>
+                    `;
+                });
+                return html;
+            }
+
+            facilityPanel.innerHTML = `
+                <label class="border-b dark:border-gray-600">
+                    <input type="checkbox" onchange="toggleAll(this, 'facility-filter-panel')" class="select-all form-checkbox h-4 w-4 text-sky-600 rounded">
+                    <span class="text-sm font-bold dark:text-gray-200">تحديد الكل</span>
+                </label>` + createOptions(facilities);
+
+            categoryPanel.innerHTML = `
+                <label class="border-b dark:border-gray-600">
+                    <input type="checkbox" onchange="toggleAll(this, 'category-filter-panel')" class="select-all form-checkbox h-4 w-4 text-sky-600 rounded">
+                    <span class="text-sm font-bold dark:text-gray-200">تحديد الكل</span>
+                </label>` + createOptions(categories);
+            
+            specialityPanel.innerHTML = `
+                <label class="border-b dark:border-gray-600">
+                    <input type="checkbox" onchange="toggleAll(this, 'speciality-filter-panel')" class="select-all form-checkbox h-4 w-4 text-sky-600 rounded">
+                    <span class="text-sm font-bold dark:text-gray-200">تحديد الكل</span>
+                </label>` + createOptions(specialities);
+            
+            document.querySelectorAll('#facility-filter-panel input').forEach(input => input.addEventListener('change', () => {
+                updateFilterButtonText('facility-filter-btn', 'facility-filter-panel', 'كل المنشآت');
+            }));
+            document.querySelectorAll('#category-filter-panel input').forEach(input => input.addEventListener('change', () => {
+                updateFilterButtonText('category-filter-btn', 'category-filter-panel', 'كل الفئات');
+            }));
+            document.querySelectorAll('#speciality-filter-panel input').forEach(input => input.addEventListener('change', () => {
+                updateFilterButtonText('speciality-filter-btn', 'speciality-filter-panel', 'كل التخصصات');
+            }));
+        }
+
+        function toggleAll(source, panelId) {
+            const checkboxes = document.querySelectorAll(`#${panelId} input[type="checkbox"]`);
+            checkboxes.forEach(checkbox => {
+                if (checkbox !== source) checkbox.checked = source.checked;
+            });
+        }
+
+
+        function renderTable(data) {
+            const tableBody = document.getElementById('trainee-progress-table');
+            tableBody.innerHTML = '';
+             data.forEach(item => {
+                const row = `
+                    <tr class="border-b dark:border-gray-700">
+                        <td class="px-6 py-2">${item.sequence}</td>
+                        <th scope="row" class="px-6 py-2 font-medium text-gray-900 whitespace-nowrap dark:text-white">${item.name}</th>
+                        <td class="px-6 py-2">${item.facility}</td>
+                        <td class="px-6 py-2">${item.speciality}</td>
+                        <td class="px-6 py-2">${item.category}</td>
+                        <td class="px-6 py-2">${item.completed}</td>
+                        <td class="px-6 py-2">${item.percentage}%</td>
+                    </tr>`;
+                tableBody.innerHTML += row;
+            });
+        }
+        
+        async function updateUsersView() {
+            const allUsers = await getAllData(userStoreName);
+
+            // Update stats
+            document.getElementById('total-trainees-stats').textContent = allUsers.length;
+            document.getElementById('total-facilities-stats').textContent = [...new Set(allUsers.map(u => u[USER_FACILITY_KEY]).filter(Boolean))].length;
+            document.getElementById('total-specialities-stats').textContent = [...new Set(allUsers.map(u => u[USER_SPECIALITY_KEY]).filter(Boolean))].length;
+
+            // Render table
+            const tableBody = document.querySelector('#trainees-table tbody');
+            tableBody.innerHTML = '';
+            allUsers.forEach(user => {
+                 tableBody.innerHTML += `
+                    <tr class="border-b dark:border-gray-700">
+                        <td class="px-6 py-3">${user[USER_PRACTITIONER_ID_KEY]}</td>
+                        <td class="px-6 py-3">${user[USER_NAME_KEY] || '-'}</td>
+                        <td class="px-6 py-3">${user[USER_FACILITY_KEY] || '-'}</td>
+                        <td class="px-6 py-3">${user[USER_SPECIALITY_KEY] || '-'}</td>
+                        <td class="px-6 py-3">${user[USER_CATEGORY_KEY] || '-'}</td>
+                        <td class="px-6 py-3">
+                            <button class="text-red-500 hover:text-red-700 delete-trainee-btn" data-id="${user[USER_PRACTITIONER_ID_KEY]}">حذف</button>
+                        </td>
+                    </tr>
+                `;
+            });
+             document.querySelectorAll('.delete-trainee-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const traineeId = e.target.dataset.id;
+                    currentAction = 'deleteTrainee';
+                    actionPayload = traineeId;
+                    document.getElementById('confirm-modal-text').textContent = `هل أنت متأكد من حذف المتدرب صاحب الكود "${traineeId}"؟`;
+                    openModal(confirmModal);
+                });
+            });
+
+            document.getElementById('delete-all-users-btn').addEventListener('click', () => {
+                currentAction = 'deleteAllUsers';
+                actionPayload = null;
+                document.getElementById('confirm-modal-text').textContent = 'هل أنت متأكد من حذف جميع المستخدمين وبيانات تقدمهم؟ لا يمكن التراجع عن هذا الإجراء.';
+                openModal(confirmModal);
+            });
+        }
+
+        async function setupDashboardView() {
+            const allUsers = await getAllData(userStoreName);
+            if (userRole === 'superadmin') {
+                populateFilters(allUsers);
+            } else if (userRole === 'facilityAdmin') {
+                const facilityUsers = allUsers.filter(u => u[USER_FACILITY_KEY] === loggedInUser.facility);
+                populateFilters(facilityUsers);
+            }
+            updateAdminDashboard();
+        }
+
+        function showAdminView(viewId) {
+            document.querySelectorAll('.admin-view').forEach(view => view.classList.add('hidden'));
+            document.getElementById(viewId).classList.remove('hidden');
+
+            if (viewId === 'admin-dashboard-view') {
+                 setupDashboardView();
+            } else if (viewId === 'videos-view') {
+                adminCategoryView = null;
+                document.getElementById('back-to-folders-btn').classList.add('hidden');
+                document.getElementById('view-title').textContent = 'مجلدات الفئات';
+                renderCategoryFolders();
+            } else if (viewId === 'settings-view') {
+                renderAdminUsersTable();
+                populateFacilityDropdownForSettings();
+                const changePasswordTitle = document.getElementById('change-password-title');
+                const currentPasswordLabel = document.getElementById('current-password-label');
+                
+                // This form is now always for changing one's own password
+                changePasswordTitle.textContent = 'تغيير كلمة المرور الخاصة بك';
+                currentPasswordLabel.textContent = 'كلمة المرور الحالية';
+
+            } else if (viewId === 'users-view') {
+                updateUsersView();
+            }
+        }
+
+        function showApp() {
+            pageLogo.classList.add('hidden');
+            globalThemeToggle.classList.add('hidden');
+            navBar.classList.remove('hidden');
+            mainContent.classList.remove('hidden');
+
+            const adminWelcome = document.getElementById('welcome-message');
+            const viewerWelcome = document.getElementById('viewer-welcome-message');
+            const adminMenuBtn = document.getElementById('admin-menu-btn');
+            
+            const settingsLink = document.querySelector('[data-view="settings-view"]');
+            const usersLink = document.querySelector('[data-view="users-view"]');
+            const videosLink = document.querySelector('[data-view="videos-view"]');
+
+            if (userRole === 'viewer') {
+                adminMenuBtn.classList.add('hidden');
+                viewerWelcome.classList.remove('hidden');
+                viewerWelcome.textContent = `مرحباً، ${loggedInUser[USER_NAME_KEY] || 'المتدرب'}`;
+                renderVideosForViewer();
+            } else if (userRole === 'superadmin' || userRole === 'facilityAdmin' || userRole === 'masteradmin') {
+                viewerWelcome.classList.add('hidden');
+                adminMenuBtn.classList.remove('hidden');
+                adminWelcome.textContent = `مرحباً، ${loggedInUser.username}`;
+                
+                if (userRole === 'facilityAdmin') {
+                   usersLink.classList.add('hidden');
+                   settingsLink.classList.add('hidden');
+                   videosLink.classList.add('hidden');
+                } else if (userRole === 'superadmin' || userRole === 'masteradmin') {
+                   usersLink.classList.remove('hidden');
+                   settingsLink.classList.remove('hidden');
+                   videosLink.classList.remove('hidden');
+                }
+                
+                showAdminView('admin-dashboard-view');
+            }
+        }
+        
+        async function initializeApp() {
+            try {
+                addEventListeners(); 
+                await renderContent();
+                showApp();
+            } catch (error) {
+                console.error("Initialization failed:", error);
+                showNotification("فشل تهيئة التطبيق. الرجاء تحديث الصفحة.", "error");
+            }
+        }
+        
+        const handleExportReport = () => {
+            if (originalReportData.length === 0) {
+                showNotification('لا توجد بيانات لتصديرها.', 'info');
+                return;
+            }
+            const dataToExport = originalReportData.map(item => ({
+                '#': item.sequence,
+                'اسم المتدرب': item.name,
+                'المنشأة': item.facility,
+                'التخصص': item.speciality,
+                'الفئة': item.category,
+                'الفيديوهات المكتملة': item.completed,
+                'نسبة الإنجاز %': item.percentage
+            }));
+            const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'تقرير المتدربين');
+            worksheet['!cols'] = [ { wch: 5 }, { wch: 35 }, { wch: 30 }, { wch: 30 }, { wch: 20 }, { wch: 20 }, { wch: 15 } ];
+            XLSX.writeFile(workbook, 'Training_Report.xlsx');
+            showNotification('تم تصدير التقرير بنجاح!', 'success');
+        };
+        
+        function setupFilterDropdowns() {
+            document.querySelectorAll('.filter-dropdown-container').forEach(container => {
+                const btn = container.querySelector('button');
+                const panel = container.querySelector('.filter-dropdown-panel');
+                btn.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    // Hide other panels before showing the current one
+                    const isHidden = panel.classList.contains('hidden');
+                    document.querySelectorAll('.filter-dropdown-panel').forEach(p => p.classList.add('hidden'));
+                    if (isHidden) panel.classList.remove('hidden');
+                });
+            });
+
+            document.getElementById('admin-menu-btn').addEventListener('click', (event) => {
+                event.stopPropagation();
+                const menu = document.getElementById('admin-menu');
+                if (menu.classList.contains('hidden')) {
+                    menu.classList.remove('hidden');
+                    setTimeout(() => {
+                        menu.classList.remove('opacity-0', 'scale-95');
+                    }, 10);
+                } else {
+                     menu.classList.add('opacity-0', 'scale-95');
+                     setTimeout(() => {
+                        menu.classList.add('hidden');
+                    }, 300);
+                }
+            });
+
+            window.addEventListener('click', (e) => {
+                 if (!e.target.closest('.filter-dropdown-container')) {
+                    document.querySelectorAll('.filter-dropdown-panel').forEach(p => p.classList.add('hidden'));
+                 }
+                 if (!e.target.closest('#admin-menu-btn')) {
+                     const menu = document.getElementById('admin-menu');
+                     if(menu) {
+                         menu.classList.add('opacity-0', 'scale-95');
+                         setTimeout(() => {
+                            menu.classList.add('hidden');
+                        }, 300);
+                     }
+                 }
+            });
+        }
+        
+        async function renderAdminUsersTable() {
+            const admins = await getAllData(adminStoreName);
+            const tableBody = document.querySelector('#admin-users-table tbody');
+            tableBody.innerHTML = '';
+            admins.filter(admin => admin.role !== 'masteradmin').forEach(admin => {
+                let actions = '';
+                // Delete button logic
+                if (admin.username !== 'admin') {
+                    actions += `<button class="text-red-500 hover:text-red-700 delete-admin-btn" data-username="${admin.username}">حذف</button>`;
+                }
+                // Change password button logic (only for masteradmin)
+                if (loggedInUser && loggedInUser.role === 'masteradmin') {
+                    actions += `<button class="text-sky-500 hover:text-sky-700 mr-4 change-password-admin-btn" data-username="${admin.username}">تغيير كلمة المرور</button>`;
+                }
+
+                tableBody.innerHTML += `
+                    <tr class="border-b dark:border-gray-700">
+                        <td class="px-6 py-3">${admin.username}</td>
+                        <td class="px-6 py-3">${admin.role === 'superadmin' ? 'سوبر أدمن' : 'أدمن منشأة'}</td>
+                        <td class="px-6 py-3">${admin.facility || '-'}</td>
+                        <td class="px-6 py-3">${actions}</td>
+                    </tr>
+                `;
+            });
+
+            // Re-attach delete listeners
+            document.querySelectorAll('.delete-admin-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const username = e.target.dataset.username;
+                    currentAction = 'deleteAdmin';
+                    actionPayload = username;
+                    document.getElementById('confirm-modal-text').textContent = `هل أنت متأكد من حذف الأدمن "${username}"؟`;
+                    openModal(confirmModal);
+                });
+            });
+
+            // Add new listeners for change password
+            if (loggedInUser && loggedInUser.role === 'masteradmin') {
+                document.querySelectorAll('.change-password-admin-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const username = e.target.dataset.username;
+                        document.getElementById('username-to-edit').value = username;
+                        document.getElementById('change-user-password-modal-title').textContent = `تغيير كلمة مرور "${username}"`;
+                        openModal(document.getElementById('change-user-password-modal'));
+                    });
+                });
+            }
+        }
+
+        async function populateFacilityDropdownForSettings() {
+            const allUsers = await getAllData(userStoreName);
+            const facilities = [...new Set(allUsers.map(u => u[USER_FACILITY_KEY]).filter(Boolean))].sort();
+            const select = document.getElementById('new-admin-facility');
+            select.innerHTML = '<option value="">اختر منشأة...</option>';
+            facilities.forEach(f => {
+                select.innerHTML += `<option value="${f}">${f}</option>`;
+            });
+        }
+
+        function addEventListeners() {
+            if (userRole === 'superadmin' || userRole === 'facilityAdmin' || userRole === 'masteradmin') {
+                 document.querySelectorAll('.sortable-header').forEach(header => {
+                    header.addEventListener('click', () => {
+                        const column = parseInt(header.dataset.column);
+                        let direction = 'asc';
+                        if (sortState.column === column && sortState.direction === 'asc') { direction = 'desc'; }
+                        sortState = { column, direction };
+                        sortTable(column, direction);
+                        document.querySelectorAll('.sortable-header').forEach(h => h.classList.remove('asc', 'desc'));
+                        header.classList.add(direction);
+                    });
+                });
+                const exportButton = document.getElementById('export-report-btn');
+                exportButton.removeEventListener('click', handleExportReport);
+                exportButton.addEventListener('click', handleExportReport);
+
+                document.querySelectorAll('.admin-nav-link').forEach(link => {
+                    link.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        showAdminView(e.currentTarget.dataset.view);
+                    });
+                });
+
+                document.getElementById('apply-filters-btn').addEventListener('click', updateAdminDashboard);
+
+            }
+
+            if (userRole === 'superadmin' || userRole === 'masteradmin') {
+                document.getElementById('reset-progress-btn')?.addEventListener('click', () => {
+                    currentAction = 'resetProgress';
+                    document.getElementById('confirm-modal-text').textContent = 'هل أنت متأكد من حذف جميع بيانات تقدم المتدربين؟ لا يمكن التراجع عن هذا الإجراء.';
+                    openModal(confirmModal);
+                });
+
+                document.getElementById('add-video-btn')?.addEventListener('click', () => {
+                    const form = document.getElementById('upload-form');
+                    form.reset();
+                    document.getElementById('selected-video-file-name').textContent = '';
+                    document.getElementById('selected-thumbnail-file-name').textContent = '';
+                    document.getElementById('form-error').classList.add('hidden');
+                    if (adminCategoryView) {
+                        document.getElementById('video-category').value = adminCategoryView;
+                    }
+                    openModal(uploadModal);
+                });
+                
+                document.getElementById('import-btn')?.addEventListener('click', () => document.getElementById('import-file-input').click());
+                document.getElementById('upload-users-btn')?.addEventListener('click', () => document.getElementById('users-file-input').click());
+                
+                document.getElementById('back-to-folders-btn').addEventListener('click', () => {
+                    adminCategoryView = null;
+                    document.getElementById('back-to-folders-btn').classList.add('hidden');
+                    document.getElementById('view-title').textContent = 'مجلدات الفئات';
+                    renderCategoryFolders();
+                });
+                
+                document.getElementById('export-btn')?.addEventListener('click', async () => { const allData = await getAllData(videoStoreName); if (allData.length === 0) { showNotification('لا توجد فيديوهات لتصديرها.', 'info'); return; } showNotification('جاري تحويل الفيديوهات للتصدير...', 'info'); const exportable = []; for (const item of allData) { const video64 = await fileToBase64(item.videoFileBlob); exportable.push({ title: item.title, description: item.description, category: item.category, videoBase64: video64, thumbnailBase64: item.thumbnailBase64 }); } const json = JSON.stringify(exportable, null, 2); const blob = new Blob([json], {type: 'application/json'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'training-videos.json'; a.click(); URL.revokeObjectURL(a.href); });
+            
+                document.getElementById('import-file-input')?.addEventListener('change', (e) => {
+                    const file = e.target.files[0]; if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = async (event) => {
+                        try {
+                            const data = JSON.parse(event.target.result);
+                            showNotification(`جاري استيراد ${data.length} فيديو...`, 'info');
+                            for (const item of data) { 
+                                const videoBlob = dataURLtoBlob(item.videoBase64);
+                                await saveData(videoStoreName, { title: item.title, description: item.description, category: item.category || 'عام', videoFileBlob: videoBlob, thumbnailBase64: item.thumbnailBase64 }); 
+                            }
+                            showNotification('تم استيراد الفيديوهات بنجاح!');
+                            showAdminView('videos-view'); // Refresh the videos view
+                        } catch (err) { showNotification('خطأ في قراءة أو معالجة الملف.', 'error'); console.error(err); }
+                    };
+                    reader.readAsText(file);
+                    e.target.value = ''; 
+                });
+
+                document.getElementById('users-file-input')?.addEventListener('change', e => {
+                    const file = e.target.files[0]; if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = async (event) => {
+                        let text = event.target.result;
+                        if (text.charCodeAt(0) === 0xFEFF) text = text.substr(1);
+                        Papa.parse(text, {
+                            header: true, 
+                            transformHeader: header => header.trim(), 
+                            transform: value => value.trim(),
+                            skipEmptyLines: true,
+                            complete: async (results) => {
+                                if (results.errors.length > 0) { showNotification(`توجد أخطاء في ${results.errors.length} صف. يرجى مراجعة الملف.`, 'error'); console.log(results.errors); }
+                                try {
+                                    let userCount = 0;
+                                    for (const user of results.data) {
+                                        const practitionerIdValue = user[USER_ID_KEY];
+                                        if (practitionerIdValue) {
+                                            user[USER_PRACTITIONER_ID_KEY] = practitionerIdValue;
+                                            await saveData(userStoreName, user); 
+                                            userCount++; 
+                                        }
+                                    }
+                                    if (userCount > 0) { showNotification(`تم تحديث واستيراد ${userCount} مستخدم بنجاح.`); updateAdminDashboard(); updateUsersView(); } 
+                                    else { showNotification('لم يتم العثور على مستخدمين صالحين.', 'error'); }
+                                } catch (dbError) {
+                                    showNotification('حدث خطأ أثناء حفظ بيانات المستخدمين.', 'error');
+                                    console.error(dbError);
+                                }
+                            },
+                            error: (err) => showNotification('خطأ فادح في قراءة ملف المستخدمين: ' + err, 'error')
+                        });
+                    };
+                    reader.readAsText(file);
+                    e.target.value = ''; 
+                });
+            }
+        }
+
+        function sortTable(column, direction) {
+            const sortedData = [...originalReportData].sort((a, b) => {
+                const keys = ['sequence', 'name', 'facility', 'speciality', 'category', 'completed', 'percentage'];
+                const key = keys[column];
+                let aValue = a[key];
+                let bValue = b[key];
+
+                if (key === 'completed') {
+                    aValue = parseInt(aValue.split('/')[0]) || 0;
+                    bValue = parseInt(bValue.split('/')[0]) || 0;
+                }
+                if (typeof aValue === 'string') {
+                    aValue = aValue.toLowerCase();
+                    bValue = bValue.toLowerCase();
+                }
+
+                if (aValue < bValue) return direction === 'asc' ? -1 : 1;
+                if (aValue > bValue) return direction === 'asc' ? 1 : -1;
+                return 0;
+            });
+            renderTable(sortedData);
+        }
+
+        function logout() {
+            sessionStorage.removeItem('userRole');
+            sessionStorage.removeItem('loggedInUser');
+            userRole = null;
+            loggedInUser = null;
+            adminCategoryView = null;
+            mainContent.classList.add('hidden');
+            navBar.classList.add('hidden');
+            globalThemeToggle.classList.remove('hidden');
+            pageLogo.classList.remove('hidden');
+            
+            document.getElementById('admin-login-form').reset();
+            document.getElementById('admin-login-error').textContent = '';
+            document.getElementById('welcome-message').textContent = '';
+            document.getElementById('viewer-welcome-message').textContent = '';
+            document.getElementById('admin-menu-btn').classList.add('hidden');
+            document.getElementById('viewer-welcome-message').classList.add('hidden');
+
+
+            closeModal(loginModal);
+            closeModal(adminLoginModal);
+            openModal(roleSelectionModal);
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                await initDB();
+            } catch (error) {
+                console.error("DB Initialization failed:", error);
+                alert("فشل تهيئة قاعدة البيانات الأساسية. الرجاء تحديث الصفحة.");
+                return;
+            }
+
+            let newVideoFile = null;
+            let newThumbnailFile = null;
+
+            setupFilterDropdowns();
+
+            const htmlEl = document.documentElement;
+            function applyTheme(theme) {
+                if (theme === 'dark') {
+                    htmlEl.classList.add('dark');
+                    document.querySelectorAll('.theme-toggle-light-icon').forEach(i => i.classList.remove('hidden'));
+                    document.querySelectorAll('.theme-toggle-dark-icon').forEach(i => i.classList.add('hidden'));
+                    localStorage.setItem('theme', 'dark');
+                } else {
+                    htmlEl.classList.remove('dark');
+                    document.querySelectorAll('.theme-toggle-dark-icon').forEach(i => i.classList.remove('hidden'));
+                    document.querySelectorAll('.theme-toggle-light-icon').forEach(i => i.classList.add('hidden'));
+                    localStorage.setItem('theme', 'light');
+                }
+            }
+            function toggleTheme() { applyTheme(htmlEl.classList.contains('dark') ? 'light' : 'dark'); }
+            document.querySelectorAll('.theme-toggle-btn').forEach(btn => btn.addEventListener('click', toggleTheme));
+            const savedTheme = localStorage.getItem('theme');
+            const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (savedTheme) { applyTheme(savedTheme); } else if (systemPrefersDark) { applyTheme('dark'); } else { applyTheme('light'); }
+
+            const categorySelect = document.getElementById('video-category');
+            CATEGORIES.forEach(cat => { const option = document.createElement('option'); option.value = cat; option.textContent = cat; categorySelect.appendChild(option); });
+
+            document.getElementById('close-upload-modal').addEventListener('click', () => closeModal(uploadModal));
+            document.getElementById('close-video-modal').addEventListener('click', () => closeModal(videoModal));
+            document.getElementById('close-change-user-password-modal').addEventListener('click', () => {
+                closeModal(document.getElementById('change-user-password-modal'));
+            });
+            document.getElementById('cancel-action-btn').addEventListener('click', () => { closeModal(confirmModal); currentAction = null; actionPayload = null; });
+            document.getElementById('confirm-action-btn').addEventListener('click', async () => {
+                switch (currentAction) {
+                    case 'deleteVideo':
+                        await deleteData(videoStoreName, actionPayload);
+                        showNotification('تم حذف الفيديو بنجاح.');
+                        await renderContent();
+                        break;
+                    case 'resetProgress':
+                        await clearStore(progressStoreName);
+                        showNotification('تمت إعادة تعيين تقدم جميع المتدربين بنجاح.');
+                        await updateAdminDashboard();
+                        break;
+                    case 'deleteAdmin':
+                        await deleteData(adminStoreName, actionPayload);
+                        showNotification(`تم حذف الأدمن ${actionPayload}`);
+                        await renderAdminUsersTable();
+                        break;
+                    case 'deleteTrainee':
+                        await deleteData(userStoreName, actionPayload);
+                        showNotification(`تم حذف المتدرب صاحب الكود ${actionPayload}`);
+                        await updateUsersView();
+                        await updateAdminDashboard();
+                        break;
+                    case 'deleteAllUsers':
+                        await clearStore(userStoreName);
+                        await clearStore(progressStoreName);
+                        showNotification('تم حذف جميع المستخدمين وبيانات تقدمهم بنجاح.');
+                        await updateUsersView();
+                        await updateAdminDashboard();
+                        break;
+                }
+                closeModal(confirmModal);
+                currentAction = null;
+                actionPayload = null;
+            });
+            document.getElementById('video-file-input').addEventListener('change', e => { newVideoFile = e.target.files[0]; document.getElementById('selected-video-file-name').textContent = newVideoFile ? newVideoFile.name : ''; });
+            document.getElementById('thumbnail-file-input').addEventListener('change', e => { newThumbnailFile = e.target.files[0]; document.getElementById('selected-thumbnail-file-name').textContent = newThumbnailFile ? newThumbnailFile.name : ''; });
+            
+            document.getElementById('upload-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const submitButton = e.target.querySelector('button[type="submit"]');
+                submitButton.disabled = true;
+                submitButton.textContent = 'جاري الإضافة...';
+
+                if (!newVideoFile || !newThumbnailFile || !document.getElementById('video-title').value || !document.getElementById('video-category').value) {
+                    document.getElementById('form-error').classList.remove('hidden');
+                    submitButton.disabled = false;
+                    submitButton.textContent = 'إضافة الفيديو';
+                    return;
+                }
+                document.getElementById('form-error').classList.add('hidden');
+                
+                try {
+                    const thumb64 = await fileToBase64(newThumbnailFile);
+                    await saveData(videoStoreName, {
+                        title: document.getElementById('video-title').value,
+                        description: document.getElementById('video-desc').value,
+                        category: document.getElementById('video-category').value,
+                        videoFileBlob: newVideoFile,
+                        thumbnailBase64: thumb64
+                    });
+                    closeModal(uploadModal);
+                    await renderContent();
+                } catch (error) {
+                    console.error("Upload failed:", error);
+                    showNotification("فشلت عملية الإضافة.", "error");
+                } finally {
+                    e.target.reset(); newVideoFile = null; newThumbnailFile = null;
+                    document.getElementById('selected-video-file-name').textContent = '';
+                    document.getElementById('selected-thumbnail-file-name').textContent = '';
+                    submitButton.disabled = false;
+                    submitButton.textContent = 'إضافة الفيديو';
+                }
+            });
+
+            document.getElementById('fullscreen-btn').addEventListener('click', () => {
+                const videoModal = document.getElementById('video-modal');
+                const modalContent = videoModal.querySelector('.modal-content');
+                const enterIcon = document.getElementById('enter-fullscreen-icon');
+                const exitIcon = document.getElementById('exit-fullscreen-icon');
+                const isCurrentlyFullscreen = videoModal.classList.contains('p-0');
+                if (isCurrentlyFullscreen) {
+                    videoModal.classList.remove('p-0');
+                    videoModal.classList.add('p-4', 'items-center');
+                    modalContent.classList.remove('w-screen', 'h-screen');
+                    modalContent.classList.add('max-w-4xl', 'max-h-full', 'rounded-lg');
+                } else {
+                    videoModal.classList.remove('p-4', 'items-center');
+                    videoModal.classList.add('p-0');
+                    modalContent.classList.remove('max-w-4xl', 'max-h-full', 'rounded-lg');
+                    modalContent.classList.add('w-screen', 'h-screen');
+                }
+                enterIcon.classList.toggle('hidden');
+                exitIcon.classList.toggle('hidden');
+            });
+            
+            if (userRole && loggedInUser) {
+                closeModal(roleSelectionModal); 
+                initializeApp();
+            } else { 
+                openModal(roleSelectionModal); 
+            }
+
+            document.getElementById('select-admin-btn').addEventListener('click', () => {
+                closeModal(roleSelectionModal);
+                openModal(adminLoginModal);
+            });
+            document.getElementById('select-viewer-btn').addEventListener('click', () => { 
+                closeModal(roleSelectionModal); 
+                openModal(loginModal); 
+            });
+            
+            document.getElementById('back-to-role-selection-admin').addEventListener('click', () => {
+                closeModal(adminLoginModal);
+                openModal(roleSelectionModal);
+            });
+
+            document.getElementById('back-to-role-selection').addEventListener('click', () => {
+                closeModal(loginModal);
+                openModal(roleSelectionModal);
+            });
+
+            document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const adminLoginError = document.getElementById('admin-login-error');
+                adminLoginError.textContent = '';
+                const username = document.getElementById('admin-username-input').value;
+                const password = document.getElementById('admin-password-input').value;
+                try {
+                    const adminUser = await getDataById(adminStoreName, username);
+                    if (adminUser && adminUser.password === password) {
+                         loggedInUser = adminUser;
+                         userRole = adminUser.role; // 'superadmin' or 'facilityAdmin' or 'masteradmin'
+                         sessionStorage.setItem('loggedInUser', JSON.stringify(loggedInUser));
+                         sessionStorage.setItem('userRole', userRole);
+                         closeModal(adminLoginModal);
+                         initializeApp();
+                    } else {
+                         adminLoginError.textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة.';
+                    }
+                } catch (err) {
+                     adminLoginError.textContent = 'حدث خطأ أثناء تسجيل الدخول.';
+                     console.error(err);
+                }
+            });
+
+            document.getElementById('login-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const loginError = document.getElementById('login-error');
+                loginError.textContent = '';
+                const traineeId = document.getElementById('trainee-id-input').value.trim();
+                if (!traineeId) return;
+                try {
+                    const user = await getDataById(userStoreName, traineeId);
+                    if (user) {
+                        loggedInUser = user;
+                        sessionStorage.setItem('loggedInUser', JSON.stringify(user));
+                        userRole = 'viewer';
+                        sessionStorage.setItem('userRole', 'viewer');
+                        closeModal(loginModal);
+                        initializeApp();
+                    } else { loginError.textContent = 'كود الموظف غير صحيح. الرجاء المحاولة مرة أخرى.'; }
+                } catch(err) { loginError.textContent = 'حدث خطأ. تأكد من قيام المسؤول برفع قائمة المستخدمين أولاً.'; console.error(err); }
+            });
+
+            document.getElementById('home-btn').addEventListener('click', logout);
+            
+            // Settings Page Logic
+            document.getElementById('new-admin-role').addEventListener('change', (e) => {
+                document.getElementById('facility-selection-container').classList.toggle('hidden', e.target.value !== 'facilityAdmin');
+            });
+            
+            document.getElementById('add-admin-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const username = document.getElementById('new-admin-username').value;
+                const password = document.getElementById('new-admin-password').value;
+                const role = document.getElementById('new-admin-role').value;
+                const facility = document.getElementById('new-admin-facility').value;
+
+                if (role === 'facilityAdmin' && !facility) {
+                    showNotification('الرجاء اختيار منشأة لأدمن المنشأة.', 'error');
+                    return;
+                }
+
+                try {
+                    await saveData(adminStoreName, { username, password, role, facility: role === 'facilityAdmin' ? facility : 'All' });
+                    showNotification('تم إضافة الأدمن بنجاح');
+                    e.target.reset();
+                    renderAdminUsersTable();
+                } catch (error) {
+                    showNotification('اسم المستخدم موجود بالفعل.', 'error');
+                }
+            });
+
+            document.getElementById('change-user-password-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const username = document.getElementById('username-to-edit').value;
+                const newPassword = document.getElementById('new-user-password').value;
+                const confirmPassword = document.getElementById('confirm-new-user-password').value;
+
+                if (!newPassword || newPassword.length < 6) {
+                    showNotification('يجب أن تتكون كلمة المرور الجديدة من 6 أحرف على الأقل.', 'error');
+                    return;
+                }
+                if (newPassword !== confirmPassword) {
+                    showNotification('كلمتا المرور الجديدتان غير متطابقتين.', 'error');
+                    return;
+                }
+
+                try {
+                    const userToUpdate = await getDataById(adminStoreName, username);
+                    if (userToUpdate) {
+                        userToUpdate.password = newPassword;
+                        await saveData(adminStoreName, userToUpdate);
+                        showNotification(`تم تحديث كلمة مرور ${username} بنجاح.`);
+                        closeModal(document.getElementById('change-user-password-modal'));
+                        e.target.reset();
+                    } else {
+                        showNotification('لم يتم العثور على المستخدم.', 'error');
+                    }
+                } catch (err) {
+                    showNotification('فشل تحديث كلمة المرور.', 'error');
+                    console.error("Master admin password change error:", err);
+                }
+            });
+
+            document.getElementById('change-password-form').addEventListener('submit', async (e) => {
+                // This form is now only for the logged-in user to change their own password.
+                e.preventDefault();
+                const currentPassword = document.getElementById('current-password').value;
+                const newPassword = document.getElementById('new-password').value;
+                const confirmPassword = document.getElementById('confirm-new-password').value;
+
+                if (!newPassword || newPassword.length < 6) {
+                    showNotification('يجب أن تتكون كلمة المرور الجديدة من 6 أحرف على الأقل.', 'error');
+                    return;
+                }
+
+                if (newPassword !== confirmPassword) {
+                    showNotification('كلمتا المرور الجديدتان غير متطابقتين.', 'error');
+                    return;
+                }
+                
+                try {
+                    const userToUpdate = await getDataById(adminStoreName, loggedInUser.username);
+                    if (userToUpdate && userToUpdate.password === currentPassword) {
+                        userToUpdate.password = newPassword;
+                        await saveData(adminStoreName, userToUpdate);
+                        showNotification('تم تغيير كلمة المرور بنجاح.');
+                        e.target.reset();
+                    } else {
+                        showNotification('كلمة المرور الحالية غير صحيحة.', 'error');
+                    }
+                } catch (err) {
+                    showNotification('حدث خطأ أثناء تحديث كلمة المرور.', 'error');
+                    console.error("Password change error:", err);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
+

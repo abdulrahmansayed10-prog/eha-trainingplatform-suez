@@ -1,0 +1,5 @@
+# This file tells Netlify where to find the functions
+[functions]
+  directory = "netlify/functions/"
+  # This line is important to include packages like 'pg' with the functions
+  node_bundler = "esbuild"
